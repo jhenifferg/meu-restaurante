@@ -1,0 +1,1199 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"/>
+  <meta name="mobile-web-app-capable" content="yes"/>
+  <meta name="apple-mobile-web-app-capable" content="yes"/>
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"/>
+  <meta name="theme-color" content="#0d0c0a"/>
+  <title>Restaurante</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.2/babel.min.js"></script>
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+    import { getFirestore, doc, setDoc, getDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+    const cfg = {
+      apiKey:"AIzaSyDzg3aHPqripXj1mVvlTDcUaZJqk8kq63w",
+      authDomain:"meu-restaurante-30c43.firebaseapp.com",
+      projectId:"meu-restaurante-30c43",
+      storageBucket:"meu-restaurante-30c43.firebasestorage.app",
+      messagingSenderId:"674666681365",
+      appId:"1:674666681365:web:c171c4296ed8bc6b04aa1c"
+    };
+    const db = getFirestore(initializeApp(cfg));
+    window.__fb = {
+      get:    async (k,fb)  => { try{ const s=await getDoc(doc(db,"restaurante",k)); return s.exists()?s.data().v:fb; }catch{return fb;} },
+      set:    async (k,v)   => { try{ await setDoc(doc(db,"restaurante",k),{v}); }catch(e){console.error(e);} },
+      listen: (k,cb)        => onSnapshot(doc(db,"restaurante",k), s=>{ if(s.exists()) cb(s.data().v); })
+    };
+    window.dispatchEvent(new Event("fb-ready"));
+  </script>
+  <style>
+    *,*::before,*::after{box-sizing:border-box;}
+    html,body,#root{margin:0;padding:0;min-height:100vh;background:#0d0c0a;}
+    body{font-family:'Georgia',serif;-webkit-tap-highlight-color:transparent;overscroll-behavior:none;}
+    input,select,button,textarea{font-family:'Georgia',serif;}
+    ::-webkit-scrollbar{width:4px;height:4px;}
+    ::-webkit-scrollbar-thumb{background:#3a342a;border-radius:2px;}
+  </style>
+</head>
+<body>
+<div id="root"><div style="display:flex;align-items:center;justify-content:center;height:100vh;color:#7a7060;font-size:18px;font-family:Georgia,serif;flex-direction:column;gap:16px;background:#0d0c0a"><span style="font-size:48px">🍽</span><span>Conectando…</span></div></div>
+<script type="text/babel">
+const { useState, useEffect, useRef, useCallback } = React;
+
+/* ── Firebase ── */
+const fbWait = () => new Promise(r => window.__fb ? r(window.__fb) : window.addEventListener("fb-ready",()=>r(window.__fb),{once:true}));
+
+/* ── Dados fixos ── */
+const USUARIOS_PADRAO = [
+  {id:"jailson",nome:"Jailson",senha:"jaja123",  role:"master"},
+  {id:"func1",  nome:"Ana",    senha:"ana123",   role:"funcionario"},
+  {id:"func2",  nome:"Carlos", senha:"carlos123",role:"funcionario"},
+  {id:"func3",  nome:"Maria",  senha:"maria123", role:"funcionario"},
+];
+
+const CARDAPIO_PADRAO = [
+  {id:1, nome:"Angu a baiana",                 cat:"Caldos & Pratos",  tam:[{l:"G",p:27},{l:"M",p:22},{l:"P",p:18}]},
+  {id:2, nome:"Mocotó",                         cat:"Caldos & Pratos",  tam:[{l:"G",p:27},{l:"M",p:22},{l:"P",p:18}]},
+  {id:3, nome:"Dobradinha",                     cat:"Caldos & Pratos",  tam:[{l:"G",p:27},{l:"M",p:22},{l:"P",p:18}]},
+  {id:4, nome:"Feijão mexicano",                cat:"Caldos & Pratos",  tam:[{l:"G",p:27},{l:"M",p:22},{l:"P",p:18}]},
+  {id:5, nome:"Feijão carioca c/ cost. suína",  cat:"Caldos & Pratos",  tam:[{l:"G",p:27},{l:"M",p:22},{l:"P",p:18}]},
+  {id:6, nome:"Feijoada",                       cat:"Caldos & Pratos",  tam:[{l:"G",p:27},{l:"M",p:22},{l:"P",p:18}]},
+  {id:7, nome:"Strogonoff de frango",           cat:"Caldos & Pratos",  tam:[{l:"G",p:27},{l:"M",p:22},{l:"P",p:18}]},
+  {id:8, nome:"Strogonoff de carne",            cat:"Caldos & Pratos",  tam:[{l:"G",p:27},{l:"M",p:22},{l:"P",p:18}]},
+  {id:9, nome:"Caldo de abóbora c/ carne seca", cat:"Caldos & Pratos",  tam:[{l:"G",p:27},{l:"M",p:22},{l:"P",p:18}]},
+  {id:10,nome:"Caldo de aipim c/ carne seca",   cat:"Caldos & Pratos",  tam:[{l:"G",p:27},{l:"M",p:22},{l:"P",p:18}]},
+  {id:11,nome:"Caldo verde",                    cat:"Caldos & Pratos",  tam:[{l:"G",p:27},{l:"M",p:22},{l:"P",p:18}]},
+  {id:12,nome:"Caldo de ervilha",               cat:"Caldos & Pratos",  tam:[{l:"G",p:27},{l:"M",p:22},{l:"P",p:18}]},
+  {id:13,nome:"Feijão branco c/ camarão",       cat:"Frutos do Mar",    tam:[{l:"G",p:33},{l:"M",p:27},{l:"P",p:22}]},
+  {id:14,nome:"Bobó de camarão",                cat:"Frutos do Mar",    tam:[{l:"G",p:33},{l:"M",p:27},{l:"P",p:22}]},
+  {id:15,nome:"Strogonoff de camarão",          cat:"Frutos do Mar",    tam:[{l:"G",p:33},{l:"M",p:27},{l:"P",p:22}]},
+  {id:16,nome:"Batata frita",                   cat:"Petiscos",         tam:[{l:"G",p:30},{l:"M",p:20}]},
+  {id:17,nome:"Batata turbinada",               cat:"Petiscos",         tam:[{l:"G",p:35},{l:"M",p:25}]},
+  {id:18,nome:"Cachorro quente (salsicha)",     cat:"Petiscos",         preco:10},
+  {id:19,nome:"Cachorro quente (linguiça)",     cat:"Petiscos",         preco:12},
+  {id:20,nome:"Espetinhos",                     cat:"Petiscos",         preco:15},
+  {id:21,nome:"Jantinha c/ espetinho",          cat:"Petiscos",         preco:25},
+  {id:22,nome:"Pão de alho",                    cat:"Petiscos",         preco:8},
+  {id:23,nome:"Queijo coalho",                  cat:"Petiscos",         preco:12},
+  {id:30,nome:"Coca-Cola lata",                 cat:"Bebidas",          preco:7},
+  {id:31,nome:"Coca-Cola Zero lata",            cat:"Bebidas",          preco:7},
+  {id:32,nome:"Guaraná lata",                   cat:"Bebidas",          preco:7},
+  {id:33,nome:"Guaraná Zero lata",              cat:"Bebidas",          preco:7},
+  {id:34,nome:"Água tônica lata",               cat:"Bebidas",          preco:7},
+  {id:35,nome:"Fanta Uva lata",                 cat:"Bebidas",          preco:7},
+  {id:36,nome:"Fanta Laranja lata",             cat:"Bebidas",          preco:7},
+  {id:37,nome:"Guaraviton",                     cat:"Bebidas",          preco:6},
+  {id:38,nome:"Guaravita",                      cat:"Bebidas",          preco:3},
+  {id:39,nome:"Del Valle lata",                 cat:"Bebidas",          preco:8},
+  {id:40,nome:"Água c/ gás",                    cat:"Bebidas",          preco:4},
+  {id:41,nome:"Água s/ gás",                    cat:"Bebidas",          preco:3},
+  {id:42,nome:"Monster",                        cat:"Bebidas",          preco:15},
+  {id:43,nome:"H2O Limoneto",                   cat:"Bebidas",          preco:8},
+  {id:44,nome:"Coca-Cola 1,5L",                 cat:"Bebidas",          preco:15},
+  {id:45,nome:"Guaraná Antártica 1,5L",         cat:"Bebidas",          preco:13},
+  {id:50,nome:"Heineken Long Neck",             cat:"Cervejas & Vinhos",preco:11},
+  {id:51,nome:"Heineken Latão",                 cat:"Cervejas & Vinhos",preco:11},
+  {id:52,nome:"Antarctica Latão",               cat:"Cervejas & Vinhos",preco:8},
+  {id:53,nome:"Brahma Latão",                   cat:"Cervejas & Vinhos",preco:8},
+  {id:54,nome:"Império Latão",                  cat:"Cervejas & Vinhos",preco:8},
+  {id:55,nome:"Vinho copo 250ml",               cat:"Cervejas & Vinhos",preco:10},
+];
+
+const TIPO_INFO = {
+  mesa:    {label:"Mesa",    icon:"🪑",cor:"#e8c97e"},
+  balcao:  {label:"Balcão",  icon:"🍺",cor:"#7eb8e8"},
+  delivery:{label:"Delivery",icon:"📦",cor:"#86efac"},
+};
+
+const R$   = v  => `R$ ${Number(v).toFixed(2).replace(".",",")}`;
+const hm   = () => new Date().toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"});
+const hoje = () => new Date().toLocaleDateString("pt-BR");
+
+/* ══════════════════════════════════════════════
+   TOAST HOOK
+══════════════════════════════════════════════ */
+function useToast(){
+  const [t,setT]=useState(null);
+  const show=(msg,tipo="ok")=>{setT({msg,tipo});setTimeout(()=>setT(null),2600);};
+  const el=t?<div style={{position:"fixed",bottom:80,left:"50%",transform:"translateX(-50%)",
+    padding:"12px 24px",borderRadius:12,color:"#fff",fontSize:14,fontWeight:"bold",zIndex:999,
+    whiteSpace:"nowrap",background:t.tipo==="warn"?"#92400e":"#166534",
+    boxShadow:"0 4px 20px #00000080",pointerEvents:"none"}}>{t.msg}</div>:null;
+  return [el,show];
+}
+
+/* ══════════════════════════════════════════════
+   BOTTOM NAV
+══════════════════════════════════════════════ */
+function BottomNav({tabs,active,onChange}){
+  return(
+    <nav style={{position:"fixed",bottom:0,left:0,right:0,background:"#161410",
+      borderTop:"1px solid #2e2a22",display:"flex",zIndex:100,
+      paddingBottom:"env(safe-area-inset-bottom)"}}>
+      {tabs.map(([id,icon,lbl])=>(
+        <button key={id} onClick={()=>onChange(id)}
+          style={{flex:1,display:"flex",flexDirection:"column",alignItems:"center",
+            padding:"10px 0 14px",border:"none",background:"transparent",cursor:"pointer",
+            color:active===id?"#e8c97e":"#5a5040",fontFamily:"inherit",gap:2}}>
+          <span style={{fontSize:20}}>{icon}</span>
+          <span style={{fontSize:10}}>{lbl}</span>
+          {active===id&&<span style={{width:22,height:2,background:"#e8c97e",borderRadius:2,marginTop:2}}/>}
+        </button>
+      ))}
+    </nav>
+  );
+}
+
+/* ══════════════════════════════════════════════
+   CARDÁPIO SHEET  (bottom-sheet para adicionar)
+══════════════════════════════════════════════ */
+function CardapioSheet({onAdd,onClose,cardapio}){
+  const cats=[...new Set(cardapio.map(c=>c.cat))];
+  const [cat,setCat]=useState(cats[0]||"");
+  const [sel,setSel]=useState(null);
+  const [tam,setTam]=useState(null);
+  const [qtd,setQtd]=useState(1);
+  const [obs,setObs]=useState("");
+  const item=sel?cardapio.find(c=>c.id===sel):null;
+  const temTam=item?.tam?.length>0;
+  const pode=item&&(!temTam||tam);
+
+  const add=()=>{
+    if(!pode)return;
+    const preco=temTam?tam.p:item.preco;
+    const suf=temTam?` (${tam.l})`:"";
+    onAdd({nome:item.nome+suf,preco,qtd,obs,hora:hm(),uid:Date.now()});
+    setSel(null);setTam(null);setQtd(1);setObs("");
+  };
+
+  return(
+    <div style={{position:"fixed",inset:0,zIndex:300,display:"flex",flexDirection:"column"}}>
+      <div style={{flex:1,background:"#000000cc"}} onClick={onClose}/>
+      <div style={{background:"#161410",borderRadius:"20px 20px 0 0",maxHeight:"85vh",
+        display:"flex",flexDirection:"column",border:"1px solid #2e2a22"}}>
+        <div style={{display:"flex",justifyContent:"center",padding:"12px 0 0"}}>
+          <div style={{width:40,height:4,background:"#3a342a",borderRadius:2}}/>
+        </div>
+        <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",padding:"8px 20px 10px"}}>
+          <span style={{fontSize:17,color:"#e8c97e",fontWeight:"bold"}}>Adicionar item</span>
+          <button onClick={onClose} style={{background:"#2e2a22",border:"none",color:"#f0ebe1",
+            borderRadius:"50%",width:34,height:34,cursor:"pointer",fontSize:16,
+            display:"flex",alignItems:"center",justifyContent:"center"}}>✕</button>
+        </div>
+        {/* categorias */}
+        <div style={{display:"flex",gap:8,padding:"0 16px 10px",overflowX:"auto",flexShrink:0}}>
+          {cats.map(c=>(
+            <button key={c} onClick={()=>{setCat(c);setSel(null);}}
+              style={{padding:"7px 13px",borderRadius:20,border:"1px solid",whiteSpace:"nowrap",cursor:"pointer",
+                fontFamily:"inherit",fontSize:13,
+                borderColor:cat===c?"#e8c97e":"#3a342a",
+                background:cat===c?"#e8c97e22":"transparent",
+                color:cat===c?"#e8c97e":"#a09070"}}>
+              {c}
+            </button>
+          ))}
+        </div>
+        {/* itens */}
+        <div style={{overflowY:"auto",padding:"0 16px",flex:1}}>
+          {cardapio.filter(c=>c.cat===cat).map(c=>(
+            <button key={c.id} onClick={()=>{setSel(c.id);setTam(null);}}
+              style={{width:"100%",display:"flex",justifyContent:"space-between",alignItems:"center",
+                padding:"13px 15px",marginBottom:8,borderRadius:12,border:"1px solid",
+                borderColor:sel===c.id?"#e8c97e":"#2e2a22",
+                background:sel===c.id?"#e8c97e18":"#1a1814",
+                cursor:"pointer",fontFamily:"inherit",textAlign:"left"}}>
+              <span style={{fontSize:15,color:"#f0ebe1",fontWeight:sel===c.id?"bold":"normal"}}>{c.nome}</span>
+              <span style={{fontSize:12,color:"#e8c97e",flexShrink:0,marginLeft:12}}>
+                {c.tam?c.tam.map(t=>`${t.l} R$${t.p}`).join(" · "):`R$ ${c.preco}`}
+              </span>
+            </button>
+          ))}
+        </div>
+        {/* painel confirmação */}
+        {item&&(
+          <div style={{padding:16,borderTop:"1px solid #2e2a22",background:"#1a1814",flexShrink:0}}>
+            <p style={{margin:"0 0 10px",fontSize:14,color:"#e8c97e",fontWeight:"bold"}}>{item.nome}</p>
+            {temTam&&(
+              <div style={{display:"flex",gap:8,marginBottom:12}}>
+                {item.tam.map(t=>(
+                  <button key={t.l} onClick={()=>setTam(t)}
+                    style={{flex:1,padding:"10px 0",borderRadius:10,border:"1px solid",cursor:"pointer",fontFamily:"inherit",
+                      borderColor:tam?.l===t.l?"#e8c97e":"#3a342a",
+                      background:tam?.l===t.l?"#e8c97e22":"transparent",
+                      color:tam?.l===t.l?"#e8c97e":"#a09070"}}>
+                    <div style={{fontSize:16,fontWeight:"bold"}}>{t.l}</div>
+                    <div style={{fontSize:12}}>R$ {t.p}</div>
+                  </button>
+                ))}
+              </div>
+            )}
+            <div style={{display:"flex",gap:10,marginBottom:12}}>
+              <div style={{display:"flex",alignItems:"center",border:"1px solid #3a342a",borderRadius:10,overflow:"hidden",flexShrink:0}}>
+                <button onClick={()=>setQtd(q=>Math.max(1,q-1))}
+                  style={{padding:"10px 15px",background:"transparent",border:"none",color:"#e8c97e",fontSize:20,cursor:"pointer"}}>−</button>
+                <span style={{padding:"0 10px",fontSize:17,color:"#f0ebe1",minWidth:26,textAlign:"center"}}>{qtd}</span>
+                <button onClick={()=>setQtd(q=>q+1)}
+                  style={{padding:"10px 15px",background:"transparent",border:"none",color:"#e8c97e",fontSize:20,cursor:"pointer"}}>+</button>
+              </div>
+              <input placeholder="Obs: sem cebola…" value={obs} onChange={e=>setObs(e.target.value)}
+                style={{flex:1,padding:"10px 13px",background:"#0d0c0a",border:"1px solid #3a342a",
+                  borderRadius:10,color:"#f0ebe1",fontSize:14,fontFamily:"inherit"}}/>
+            </div>
+            <button onClick={add} disabled={!pode}
+              style={{width:"100%",padding:15,border:"none",borderRadius:12,fontWeight:"bold",
+                fontSize:16,cursor:pode?"pointer":"default",fontFamily:"inherit",
+                background:pode?"#e8c97e":"#3a342a",color:pode?"#0d0c0a":"#7a7060"}}>
+              {temTam&&!tam?"Escolha um tamanho":`+ Adicionar${qtd>1?` (${qtd}×)`:""}`}
+            </button>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/* ══════════════════════════════════════════════
+   LOGIN
+══════════════════════════════════════════════ */
+function Login({onLogin,users}){
+  const [uid,setUid]=useState("");
+  const [pwd,setPwd]=useState("");
+  const [err,setErr]=useState("");
+  const entrar=()=>{
+    const u=users.find(x=>x.id===uid&&x.senha===pwd);
+    if(u)onLogin(u); else setErr("Usuário ou senha incorretos.");
+  };
+  return(
+    <div style={{minHeight:"100vh",display:"flex",alignItems:"center",justifyContent:"center",background:"#0d0c0a",padding:20}}>
+      <div style={{background:"#161410",border:"1px solid #2e2a22",borderRadius:20,padding:"36px 24px",
+        width:"100%",maxWidth:360,display:"flex",flexDirection:"column",gap:14}}>
+        <div style={{fontSize:52,textAlign:"center"}}>🍽</div>
+        <h1 style={{margin:0,fontSize:26,textAlign:"center",color:"#e8c97e",fontWeight:"normal"}}>Restaurante</h1>
+        <p style={{margin:0,fontSize:13,textAlign:"center",color:"#7a7060"}}>Selecione seu nome e entre</p>
+        <select value={uid} onChange={e=>{setUid(e.target.value);setPwd("");setErr("");}} style={S.input}>
+          <option value="">— Quem é você? —</option>
+          {users.map(u=><option key={u.id} value={u.id}>{u.nome}{u.role==="master"?" 👑":""}</option>)}
+        </select>
+        <input type="password" placeholder="Senha" value={pwd}
+          onChange={e=>setPwd(e.target.value)} onKeyDown={e=>e.key==="Enter"&&entrar()} style={S.input}/>
+        {err&&<p style={{margin:0,color:"#f87171",fontSize:13,textAlign:"center"}}>{err}</p>}
+        <button onClick={entrar} style={{...S.bigBtn,background:"#e8c97e",color:"#0d0c0a",border:"none"}}>Entrar</button>
+      </div>
+    </div>
+  );
+}
+
+/* ══════════════════════════════════════════════
+   APP ROOT
+══════════════════════════════════════════════ */
+function App(){
+  const [ready,   setReady]   =useState(false);
+  const [user,    setUser]    =useState(null);
+  const [mesas,   setMesas]   =useState({});
+  const [hist,    setHist]    =useState([]);
+  const [users,   setUsers]   =useState(USUARIOS_PADRAO);
+  const [cardapio,setCardapio]=useState(CARDAPIO_PADRAO);
+  const fb=useRef(null);
+  const unsubs=useRef([]);
+
+  useEffect(()=>{
+    fbWait().then(async f=>{
+      fb.current=f;
+      const [m,h,u,c]=await Promise.all([
+        f.get("mesas",{}), f.get("hist",[]),
+        f.get("users",USUARIOS_PADRAO), f.get("cardapio",CARDAPIO_PADRAO),
+      ]);
+      setMesas(m);setHist(h);setUsers(u);setCardapio(c);
+      unsubs.current.push(f.listen("mesas",   v=>setMesas(v)));
+      unsubs.current.push(f.listen("hist",    v=>setHist(v)));
+      unsubs.current.push(f.listen("users",   v=>setUsers(v)));
+      unsubs.current.push(f.listen("cardapio",v=>setCardapio(v)));
+      setReady(true);
+    });
+    return()=>unsubs.current.forEach(u=>u());
+  },[]);
+
+  if(!ready)return(
+    <div style={{display:"flex",alignItems:"center",justifyContent:"center",height:"100vh",
+      color:"#7a7060",fontSize:18,background:"#0d0c0a",flexDirection:"column",gap:16}}>
+      <span style={{fontSize:48}}>🍽</span><span>Conectando…</span>
+    </div>
+  );
+
+  /* setters que persistem no Firebase */
+  const persist=(key,setFn)=>async fn=>{
+    const n=typeof fn==="function"?fn(null):fn; /* será chamado com valor atual dentro dos componentes */
+    setFn(n); await fb.current.set(key,n);
+  };
+
+  /* helpers que recebem o valor atual e salvam */
+  const saveMesas   =async(fn,cur)=>{ const n=typeof fn==="function"?fn(cur):fn; setMesas(n);   await fb.current.set("mesas",n);    return n; };
+  const saveHist    =async(fn,cur)=>{ const n=typeof fn==="function"?fn(cur):fn; setHist(n);    await fb.current.set("hist",n);     return n; };
+  const saveUsers   =async(fn,cur)=>{ const n=typeof fn==="function"?fn(cur):fn; setUsers(n);   await fb.current.set("users",n);    return n; };
+  const saveCardapio=async(fn,cur)=>{ const n=typeof fn==="function"?fn(cur):fn; setCardapio(n);await fb.current.set("cardapio",n); return n; };
+
+  if(!user)return <Login onLogin={setUser} users={users}/>;
+
+  const ctx={user,mesas,hist,users,cardapio,saveMesas,saveHist,saveUsers,saveCardapio,
+             setMesas,setHist,onLogout:()=>setUser(null)};
+
+  return user.role==="master"?<PainelMaster {...ctx}/>:<PainelFunc {...ctx}/>;
+}
+
+/* ══════════════════════════════════════════════
+   PAINEL FUNCIONÁRIO  (usado por func e master)
+   isMaster=false → mostra header/nav normal
+   isMaster=true  → sem header/nav (master envolve)
+══════════════════════════════════════════════ */
+function PainelFunc({user,mesas,hist,cardapio,saveMesas,saveHist,setMesas,setHist,onLogout,isMaster=false}){
+  const [tab,    setTab]    =useState("mesas");
+  const [mesaSel,setMesaSel]=useState(null);
+  const [sheet,  setSheet]  =useState(false);
+  const [confirm,setConfirm]=useState(false);
+  const [toastEl,show]      =useToast();
+  const NUM=15;
+
+  const totMesa=num=>(mesas[num]?.pedidos||[]).reduce((s,p)=>s+p.preco*p.qtd,0);
+
+  const abrirMesa=async num=>{
+    if(!mesas[num])await saveMesas(p=>({...p,[num]:{pedidos:[],abertura:hm(),funcionario:user.nome}}),mesas);
+    else await saveMesas(p=>p,mesas); // garante sync
+    setMesaSel(num);
+  };
+
+  const addItemMesa=async item=>{
+    const cur=mesas; // captura snapshot
+    await saveMesas(p=>({...p,[mesaSel]:{...p[mesaSel],
+      pedidos:[...p[mesaSel].pedidos,{...item,funcionario:user.nome}]}}),cur);
+    show(`${item.nome} adicionado!`);setSheet(false);
+  };
+
+  const remover=async uid=>{
+    await saveMesas(p=>({...p,[mesaSel]:{...p[mesaSel],
+      pedidos:p[mesaSel].pedidos.filter(x=>x.uid!==uid)}}),mesas);
+  };
+
+  const fechar=async()=>{
+    const m=mesas[mesaSel];if(!m)return;
+    const total=totMesa(mesaSel);
+    const nh=[...hist,{tipo:"mesa",mesa:mesaSel,pedidos:m.pedidos,
+      abertura:m.abertura,fechamento:hm(),total,data:hoje(),
+      funcionario:m.funcionario,fechadoPor:user.nome}];
+    const nm={...mesas};delete nm[mesaSel];
+    setHist(nh);setMesas(nm);
+    await Promise.all([
+      saveMesas(()=>nm,nm),
+      saveHist(()=>nh,nh),
+    ]);
+    setConfirm(false);setMesaSel(null);setTab("mesas");
+    show(`Mesa ${mesaSel} fechada — ${R$(total)}`);
+  };
+
+  const mesa=mesaSel?mesas[mesaSel]:null;
+  const TABS=[["mesas","🪑","Mesas"],["balcao","🍺","Balcão"],["delivery","📦","Delivery"]];
+
+  return(
+    <div style={{...(!isMaster&&{minHeight:"100vh",background:"#0d0c0a",color:"#f0ebe1",
+      fontFamily:"'Georgia',serif",paddingBottom:76})}}>
+      {toastEl}
+      {sheet&&<CardapioSheet onAdd={addItemMesa} onClose={()=>setSheet(false)} cardapio={cardapio}/>}
+
+      {/* header só quando standalone */}
+      {!isMaster&&(
+        <header style={S.hdr}>
+          {mesaSel
+            ?<button style={S.backBtn} onClick={()=>{setMesaSel(null);setSheet(false);setConfirm(false);}}>←</button>
+            :<span style={{fontSize:22}}>🍽</span>}
+          <span style={S.hdrTitle}>
+            {mesaSel?`Mesa ${mesaSel}`:tab==="mesas"?"Mesas":tab==="balcao"?"Balcão":"Delivery"}
+          </span>
+          <div style={{display:"flex",alignItems:"center",gap:8}}>
+            <span style={{fontSize:12,color:"#5a5040"}}>{user.nome}</span>
+            <button onClick={onLogout} style={S.btnSair}>Sair</button>
+          </div>
+        </header>
+      )}
+
+      {/* quando embedded e tem mesa selecionada, mostra botão voltar */}
+      {isMaster&&mesaSel&&(
+        <div style={{display:"flex",alignItems:"center",gap:10,marginBottom:14}}>
+          <button style={S.backBtn} onClick={()=>{setMesaSel(null);setSheet(false);setConfirm(false);}}>←</button>
+          <span style={{fontSize:17,color:"#f0ebe1",fontWeight:"bold"}}>Mesa {mesaSel}</span>
+          <span style={{fontSize:13,color:"#a09070",marginLeft:4}}>· {user.nome}</span>
+        </div>
+      )}
+
+      <div style={isMaster?{}:S.body}>
+
+        {/* GRID MESAS */}
+        {tab==="mesas"&&!mesaSel&&(
+          <div>
+            <p style={S.dim}>{Object.keys(mesas).length} em atendimento · {NUM-Object.keys(mesas).length} livres</p>
+            <div style={S.mesaGrid}>
+              {Array.from({length:NUM},(_,i)=>i+1).map(num=>{
+                const ab=!!mesas[num],minha=ab&&mesas[num].funcionario===user.nome;
+                return(
+                  <button key={num} onClick={()=>abrirMesa(num)}
+                    style={{...S.mesaCard,
+                      background:ab?(minha?"#1e1c12":"#121820"):"#1a1814",
+                      borderColor:ab?(minha?"#e8c97e66":"#7eb8e866"):"#2e2a22",
+                      color:ab?(minha?"#f0ebe1":"#d0e8f0"):"#4a4030",
+                      boxShadow:ab&&minha?"0 0 14px #e8c97e18":"none"}}>
+                    <span style={{fontSize:24,fontWeight:"bold",lineHeight:1}}>{num}</span>
+                    {ab?<>
+                      <span style={{fontSize:11,color:"#a09070"}}>{mesas[num].funcionario}</span>
+                      <span style={{fontSize:12,color:"#e8c97e",fontWeight:"bold"}}>{R$(totMesa(num))}</span>
+                    </>:<span style={{fontSize:11,opacity:0.4}}>Livre</span>}
+                  </button>
+                );
+              })}
+            </div>
+            <div style={{display:"flex",gap:16,fontSize:12,color:"#7a7060",marginTop:4}}>
+              {[["#e8c97e","Suas"],["#7eb8e8","Colega"],["#2e2a22","Livre"]].map(([c,l])=>(
+                <span key={l} style={{display:"flex",alignItems:"center",gap:5}}>
+                  <span style={{width:10,height:10,borderRadius:"50%",background:c,display:"inline-block"}}/>{l}
+                </span>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* DETALHE MESA */}
+        {tab==="mesas"&&mesaSel&&(
+          <div>
+            <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",
+              background:"#1e1c14",border:"1px solid #e8c97e33",borderRadius:14,padding:"12px 16px",marginBottom:16}}>
+              <span style={{fontSize:13,color:"#a09070"}}>Total da mesa</span>
+              <span style={{fontSize:22,color:"#e8c97e",fontWeight:"bold"}}>{R$(totMesa(mesaSel))}</span>
+            </div>
+            {(!mesa||mesa.pedidos.length===0)
+              ?<p style={{textAlign:"center",padding:"30px 0",color:"#5a5040"}}>Nenhum pedido ainda</p>
+              :<div style={{display:"flex",flexDirection:"column",gap:8,marginBottom:16}}>
+                {mesa.pedidos.map(p=>(
+                  <div key={p.uid} style={S.pedRow}>
+                    <div style={{flex:1}}>
+                      <div style={S.pedNome}>{p.qtd}× {p.nome}</div>
+                      {p.obs&&<div style={S.pedObs}>"{p.obs}"</div>}
+                      <div style={S.pedMeta}>{p.hora} · {p.funcionario}</div>
+                    </div>
+                    <span style={S.pedPreco}>{R$(p.preco*p.qtd)}</span>
+                    <button onClick={()=>remover(p.uid)} style={S.rmBtn}>✕</button>
+                  </div>
+                ))}
+              </div>
+            }
+            <button onClick={()=>setSheet(true)} style={{...S.bigBtn,...S.goldOutline,marginBottom:12}}>
+              + Adicionar item
+            </button>
+            {!confirm
+              ?<button onClick={()=>setConfirm(true)} disabled={!mesa||mesa.pedidos.length===0}
+                  style={{...S.bigBtn,background:"transparent",border:"1px solid #c0504044",color:"#c08060",
+                    opacity:(!mesa||mesa.pedidos.length===0)?0.4:1}}>
+                  Fechar Conta
+                </button>
+              :<div style={S.confirmBox}>
+                <p style={{margin:"0 0 12px",fontSize:15,color:"#f0ebe1",textAlign:"center"}}>
+                  Fechar mesa {mesaSel}?<br/>
+                  <strong style={{color:"#e8c97e",fontSize:20}}>{R$(totMesa(mesaSel))}</strong>
+                </p>
+                <div style={{display:"flex",gap:10}}>
+                  <button onClick={fechar} style={{...S.bigBtn,background:"#c05040",border:"none",color:"#fff",flex:1}}>Confirmar</button>
+                  <button onClick={()=>setConfirm(false)} style={{...S.bigBtn,...S.gray,flex:1}}>Cancelar</button>
+                </div>
+              </div>
+            }
+          </div>
+        )}
+
+        {/* BALCÃO */}
+        {tab==="balcao"&&(
+          <PedidoRapido tipo="balcao" user={user} hist={hist} cardapio={cardapio}
+            saveHist={saveHist} setHist={setHist}
+            onDone={tot=>show(`Balcão registrado — ${R$(tot)}`)}/>
+        )}
+
+        {/* DELIVERY */}
+        {tab==="delivery"&&(
+          <PedidoRapido tipo="delivery" user={user} hist={hist} cardapio={cardapio}
+            saveHist={saveHist} setHist={setHist}
+            onDone={tot=>show(`Delivery registrado — ${R$(tot)}`)}/>
+        )}
+      </div>
+
+      {/* bottom nav: sempre visível (standalone) ou só sem mesa selecionada (embedded) */}
+      {(!isMaster||!mesaSel)&&(
+        <div style={isMaster?{marginTop:16}:{}}>
+          {!isMaster
+            ?<BottomNav tabs={TABS} active={tab} onChange={t=>{setTab(t);setMesaSel(null);}}/>
+            :<div style={{display:"flex",gap:8,marginBottom:4}}>
+              {TABS.map(([id,icon,lbl])=>(
+                <button key={id} onClick={()=>{setTab(id);setMesaSel(null);}}
+                  style={{flex:1,display:"flex",flexDirection:"column",alignItems:"center",
+                    padding:"10px 0",border:"1px solid",borderRadius:12,cursor:"pointer",
+                    fontFamily:"inherit",gap:3,
+                    borderColor:tab===id?"#e8c97e":"#2e2a22",
+                    background:tab===id?"#e8c97e18":"#161410",
+                    color:tab===id?"#e8c97e":"#5a5040"}}>
+                  <span style={{fontSize:20}}>{icon}</span>
+                  <span style={{fontSize:11}}>{lbl}</span>
+                </button>
+              ))}
+            </div>
+          }
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* ══════════════════════════════════════════════
+   PEDIDO RÁPIDO  (Balcão / Delivery)
+══════════════════════════════════════════════ */
+function PedidoRapido({tipo,user,hist,cardapio,saveHist,setHist,onDone}){
+  const [items,  setItems]  =useState([]);
+  const [sheet,  setSheet]  =useState(false);
+  const [nome,   setNome]   =useState("");
+  const [confirm,setConfirm]=useState(false);
+  const [saving, setSaving] =useState(false);
+  const info=TIPO_INFO[tipo];
+  const total=items.reduce((s,p)=>s+p.preco*p.qtd,0);
+
+  const add=item=>{setItems(p=>[...p,{...item,funcionario:user.nome}]);setSheet(false);};
+  const rem=uid =>setItems(p=>p.filter(x=>x.uid!==uid));
+
+  const confirmar=async()=>{
+    if(!items.length)return;
+    setSaving(true);
+    const entry={tipo,nomeCliente:nome||null,pedidos:items,
+      abertura:hm(),fechamento:hm(),total,data:hoje(),
+      funcionario:user.nome,fechadoPor:user.nome};
+    const nh=[...hist,entry];
+    setHist(nh);
+    await saveHist(()=>nh,nh);
+    setSaving(false);setItems([]);setNome("");setConfirm(false);
+    onDone(total);
+  };
+
+  return(
+    <div>
+      {sheet&&<CardapioSheet onAdd={add} onClose={()=>setSheet(false)} cardapio={cardapio}/>}
+      {tipo==="delivery"&&(
+        <input placeholder="Nome do cliente (opcional)" value={nome}
+          onChange={e=>setNome(e.target.value)} style={{...S.input,marginBottom:16}}/>
+      )}
+      {items.length===0
+        ?<div style={{textAlign:"center",padding:"40px 0",color:"#5a5040"}}>
+          <div style={{fontSize:40,marginBottom:8}}>{info.icon}</div>
+          <p style={{margin:0}}>Nenhum item ainda</p>
+        </div>
+        :<div style={{display:"flex",flexDirection:"column",gap:8,marginBottom:16}}>
+          {items.map(p=>(
+            <div key={p.uid} style={S.pedRow}>
+              <div style={{flex:1}}>
+                <div style={S.pedNome}>{p.qtd}× {p.nome}</div>
+                {p.obs&&<div style={S.pedObs}>"{p.obs}"</div>}
+              </div>
+              <span style={S.pedPreco}>{R$(p.preco*p.qtd)}</span>
+              <button onClick={()=>rem(p.uid)} style={S.rmBtn}>✕</button>
+            </div>
+          ))}
+          <div style={{display:"flex",justifyContent:"space-between",padding:"12px 16px",
+            background:"#1e1c14",borderRadius:12,marginTop:4}}>
+            <span style={{fontSize:16,color:"#f0ebe1"}}>Total</span>
+            <span style={{fontSize:18,color:info.cor,fontWeight:"bold"}}>{R$(total)}</span>
+          </div>
+        </div>
+      }
+      <button onClick={()=>setSheet(true)} style={{...S.bigBtn,...S.goldOutline,marginBottom:12}}>
+        + Adicionar item
+      </button>
+      {!confirm
+        ?<button onClick={()=>setConfirm(true)} disabled={items.length===0}
+            style={{...S.bigBtn,background:"transparent",border:`1px solid ${info.cor}55`,
+              color:info.cor,opacity:items.length===0?0.4:1}}>
+            Registrar e Fechar
+          </button>
+        :<div style={S.confirmBox}>
+          <p style={{margin:"0 0 12px",fontSize:15,color:"#f0ebe1",textAlign:"center"}}>
+            Confirmar {info.label.toLowerCase()}?<br/>
+            <strong style={{color:info.cor,fontSize:20}}>{R$(total)}</strong>
+          </p>
+          <div style={{display:"flex",gap:10}}>
+            <button onClick={confirmar} disabled={saving}
+              style={{...S.bigBtn,background:"#c05040",border:"none",color:"#fff",flex:1}}>
+              {saving?"Salvando…":"Confirmar"}
+            </button>
+            <button onClick={()=>setConfirm(false)} style={{...S.bigBtn,...S.gray,flex:1}}>Cancelar</button>
+          </div>
+        </div>
+      }
+    </div>
+  );
+}
+
+/* ══════════════════════════════════════════════
+   PAINEL MASTER
+══════════════════════════════════════════════ */
+function PainelMaster({user,mesas,hist,users,cardapio,saveMesas,saveHist,saveUsers,saveCardapio,setMesas,setHist,onLogout}){
+  const [tab,    setTab]  =useState("visao");
+  const [toastEl,show]    =useToast();
+  const NUM=15;
+
+  const hojeH  =hist.filter(h=>h.data===hoje());
+  const totDia =hojeH.reduce((s,h)=>s+h.total,0);
+  const porTipo={mesa:0,balcao:0,delivery:0};
+  hojeH.forEach(h=>{const k=h.tipo||"mesa";porTipo[k]=(porTipo[k]||0)+h.total;});
+  const totMesa=num=>(mesas[num]?.pedidos||[]).reduce((s,p)=>s+p.preco*p.qtd,0);
+  const vFunc={};
+  hojeH.forEach(h=>{const f=h.fechadoPor||"?";vFunc[f]=(vFunc[f]||0)+h.total;});
+
+  const fecharM=async num=>{
+    const m=mesas[num];if(!m)return;
+    const total=totMesa(num);
+    const nh=[...hist,{tipo:"mesa",mesa:num,pedidos:m.pedidos,abertura:m.abertura,
+      fechamento:hm(),total,data:hoje(),funcionario:m.funcionario,fechadoPor:user.nome}];
+    const nm={...mesas};delete nm[num];
+    setHist(nh);setMesas(nm);
+    await Promise.all([saveHist(()=>nh,nh),saveMesas(()=>nm,nm)]);
+    show(`Mesa ${num} fechada — ${R$(total)}`);
+  };
+
+  /* abas: as 3 de atendimento + as 4 de gestão */
+  const TABS_ATEN=[["mesas","🪑","Mesas"],["balcao","🍺","Balcão"],["delivery","📦","Delivery"]];
+  const TABS_GEST=[["visao","📊","Geral"],["gerirmesas","🔑","Gerir"],["dia","📋","Dia"],["equipe","👥","Equipe"],["cardapio","✏️","Cardápio"]];
+  const isAtend=["mesas","balcao","delivery"].includes(tab);
+
+  return(
+    <div style={{minHeight:"100vh",background:"#0d0c0a",color:"#f0ebe1",fontFamily:"'Georgia',serif",paddingBottom:76}}>
+      {toastEl}
+      <header style={S.hdr}>
+        <span style={{fontSize:22}}>🍽</span>
+        <span style={S.hdrTitle}>{user.nome} 👑</span>
+        <button onClick={onLogout} style={S.btnSair}>Sair</button>
+      </header>
+
+      {/* Seletor de modo: Atender | Gerir */}
+      <div style={{display:"flex",background:"#161410",borderBottom:"1px solid #2e2a22",padding:"8px 16px",gap:8}}>
+        <button onClick={()=>setTab("mesas")}
+          style={{flex:1,padding:"8px 0",borderRadius:10,border:"1px solid",cursor:"pointer",fontFamily:"inherit",fontSize:13,fontWeight:"bold",
+            borderColor:isAtend?"#e8c97e":"#2e2a22",
+            background:isAtend?"#e8c97e22":"transparent",
+            color:isAtend?"#e8c97e":"#5a5040"}}>
+          🛎 Atender
+        </button>
+        <button onClick={()=>setTab("visao")}
+          style={{flex:1,padding:"8px 0",borderRadius:10,border:"1px solid",cursor:"pointer",fontFamily:"inherit",fontSize:13,fontWeight:"bold",
+            borderColor:!isAtend?"#e8c97e":"#2e2a22",
+            background:!isAtend?"#e8c97e22":"transparent",
+            color:!isAtend?"#e8c97e":"#5a5040"}}>
+          📊 Gerir
+        </button>
+      </div>
+
+      <div style={S.body}>
+
+        {/* ── MODO ATENDER: usa PainelFunc embedded ── */}
+        {isAtend&&(
+          <PainelFunc user={user} mesas={mesas} hist={hist} cardapio={cardapio}
+            saveMesas={saveMesas} saveHist={saveHist} setMesas={setMesas} setHist={setHist}
+            onLogout={onLogout} isMaster={true}/>
+        )}
+
+        {/* ── MODO GERIR ── */}
+
+        {/* VISÃO GERAL */}
+        {tab==="visao"&&(
+          <div>
+            <p style={S.dim}>{hoje()} · tempo real 🟢</p>
+            <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:10,marginBottom:14}}>
+              {[[R$(totDia),"Total do dia"],[hojeH.length,"Pedidos fechados"],
+                [Object.keys(mesas).length,"Mesas abertas"],[hojeH.length>0?R$(totDia/hojeH.length):"—","Ticket médio"]
+              ].map(([v,l])=>(
+                <div key={l} style={S.statCard}>
+                  <span style={S.statVal}>{v}</span>
+                  <span style={S.statLbl}>{l}</span>
+                </div>
+              ))}
+            </div>
+            <p style={S.secLbl}>Por canal</p>
+            <div style={{display:"flex",flexDirection:"column",gap:8,marginBottom:20}}>
+              {Object.entries(TIPO_INFO).map(([tipo,info])=>{
+                const cnt=hojeH.filter(h=>(h.tipo||"mesa")===tipo).length;
+                return(
+                  <div key={tipo} style={{...S.statCard,flexDirection:"row",justifyContent:"space-between",
+                    alignItems:"center",borderColor:info.cor+"44"}}>
+                    <div style={{display:"flex",alignItems:"center",gap:12}}>
+                      <span style={{fontSize:24}}>{info.icon}</span>
+                      <div>
+                        <div style={{fontSize:15,color:"#f0ebe1",fontWeight:"bold"}}>{info.label}</div>
+                        <div style={{fontSize:12,color:"#7a7060"}}>{cnt} pedido(s)</div>
+                      </div>
+                    </div>
+                    <span style={{fontSize:18,color:info.cor,fontWeight:"bold"}}>{R$(porTipo[tipo]||0)}</span>
+                  </div>
+                );
+              })}
+            </div>
+            <p style={S.secLbl}>Mesas abertas agora</p>
+            {Object.keys(mesas).length===0
+              ?<p style={S.dim}>Nenhuma mesa aberta.</p>
+              :Object.entries(mesas).map(([num,m])=>(
+                <div key={num} style={{...S.pedRow,marginBottom:8}}>
+                  <div style={{flex:1}}>
+                    <span style={{fontSize:16,color:"#f0ebe1",fontWeight:"bold"}}>Mesa {num}</span>
+                    <span style={{fontSize:12,color:"#a09070",marginLeft:8}}>{m.funcionario}</span>
+                    <div style={{fontSize:11,color:"#5a5040"}}>aberta {m.abertura}</div>
+                  </div>
+                  <div style={{display:"flex",flexDirection:"column",alignItems:"flex-end",gap:4}}>
+                    <span style={{color:"#e8c97e",fontWeight:"bold"}}>{R$(totMesa(Number(num)))}</span>
+                    <button onClick={()=>fecharM(Number(num))}
+                      style={{padding:"4px 12px",background:"#c05040",border:"none",color:"#fff",
+                        borderRadius:6,cursor:"pointer",fontSize:12,fontFamily:"inherit"}}>Fechar</button>
+                  </div>
+                </div>
+              ))
+            }
+            {Object.keys(vFunc).length>0&&<>
+              <p style={{...S.secLbl,marginTop:16}}>Vendas por funcionário</p>
+              {Object.entries(vFunc).sort((a,b)=>b[1]-a[1]).map(([fn,tot])=>(
+                <div key={fn} style={{display:"flex",alignItems:"center",gap:10,padding:"10px 0",borderBottom:"1px solid #1e1c14"}}>
+                  <span style={{fontSize:14,color:"#f0ebe1",width:90,flexShrink:0}}>{fn}</span>
+                  <div style={{flex:1,height:6,background:"#2e2a22",borderRadius:3,overflow:"hidden"}}>
+                    <div style={{height:"100%",background:"#e8c97e88",borderRadius:3,width:`${Math.min(100,(tot/totDia)*100)}%`}}/>
+                  </div>
+                  <span style={{color:"#e8c97e",fontWeight:"bold",flexShrink:0}}>{R$(tot)}</span>
+                </div>
+              ))}
+            </>}
+          </div>
+        )}
+
+        {/* GERIR MESAS */}
+        {tab==="gerirmesas"&&<GerirMesas mesas={mesas} totMesa={totMesa} fecharM={fecharM} NUM={NUM}/>}
+
+        {/* FECHAMENTOS */}
+        {tab==="dia"&&(
+          <FechamentosDia hojeH={hojeH} totDia={totDia}
+            onZerar={async()=>{setHist([]);await saveHist(()=>[],[]);show("Dia zerado.","warn");}}/>
+        )}
+
+        {/* EQUIPE */}
+        {tab==="equipe"&&<Equipe users={users} saveUsers={saveUsers} show={show}/>}
+
+        {/* CARDÁPIO */}
+        {tab==="cardapio"&&<EditarCardapio cardapio={cardapio} saveCardapio={saveCardapio} show={show}/>}
+      </div>
+
+      {/* bottom nav de gestão (só no modo gerir) */}
+      {!isAtend&&<BottomNav tabs={TABS_GEST} active={tab} onChange={setTab}/>}
+    </div>
+  );
+}
+
+/* ══════════════════════════════════════════════
+   GERIR MESAS  (visão master)
+══════════════════════════════════════════════ */
+function GerirMesas({mesas,totMesa,fecharM,NUM}){
+  const [sel,setSel]=useState(null);
+  return(
+    <div>
+      <p style={S.dim}>Toque numa mesa para ver detalhes e fechar</p>
+      <div style={S.mesaGrid}>
+        {Array.from({length:NUM},(_,i)=>i+1).map(num=>{
+          const ab=!!mesas[num];
+          return(
+            <button key={num} onClick={()=>setSel(sel===num?null:num)}
+              style={{...S.mesaCard,background:ab?"#1e1c12":"#1a1814",
+                borderColor:ab?(sel===num?"#e8c97e":"#e8c97e66"):"#2e2a22",
+                color:ab?"#f0ebe1":"#4a4030",
+                boxShadow:sel===num?"0 0 0 2px #e8c97e":"none"}}>
+              <span style={{fontSize:24,fontWeight:"bold",lineHeight:1}}>{num}</span>
+              {ab?<>
+                <span style={{fontSize:11,color:"#a09070"}}>{mesas[num].funcionario}</span>
+                <span style={{fontSize:12,color:"#e8c97e",fontWeight:"bold"}}>{R$(totMesa(num))}</span>
+              </>:<span style={{fontSize:11,opacity:0.4}}>Livre</span>}
+            </button>
+          );
+        })}
+      </div>
+      {sel&&mesas[sel]&&(
+        <div style={{background:"#161410",border:"1px solid #2e2a22",borderRadius:16,padding:16,marginTop:16}}>
+          <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:12}}>
+            <div>
+              <span style={{fontSize:17,color:"#f0ebe1",fontWeight:"bold"}}>Mesa {sel}</span>
+              <span style={{fontSize:13,color:"#a09070",marginLeft:8}}>{mesas[sel].funcionario}</span>
+            </div>
+            <button onClick={()=>fecharM(sel)}
+              style={{padding:"8px 16px",background:"#c05040",border:"none",color:"#fff",
+                borderRadius:10,fontWeight:"bold",cursor:"pointer",fontFamily:"inherit"}}>
+              Fechar {R$(totMesa(sel))}
+            </button>
+          </div>
+          {mesas[sel].pedidos.map(p=>(
+            <div key={p.uid} style={{...S.pedRow,marginBottom:6}}>
+              <div style={{flex:1}}>
+                <div style={S.pedNome}>{p.qtd}× {p.nome}</div>
+                <div style={S.pedMeta}>{p.hora} · {p.funcionario}</div>
+              </div>
+              <span style={S.pedPreco}>{R$(p.preco*p.qtd)}</span>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* ══════════════════════════════════════════════
+   FECHAMENTOS DO DIA
+══════════════════════════════════════════════ */
+function FechamentosDia({hojeH,totDia,onZerar}){
+  const [filtro,setFiltro]=useState("todos");
+  const filt=filtro==="todos"?hojeH:hojeH.filter(h=>(h.tipo||"mesa")===filtro);
+  const totF=filt.reduce((s,h)=>s+h.total,0);
+  return(
+    <div>
+      <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:14}}>
+        <div>
+          <p style={{margin:0,fontSize:16,color:"#f0ebe1",fontWeight:"bold"}}>{hoje()}</p>
+          <p style={{margin:0,fontSize:13,color:"#7a7060"}}>{hojeH.length} pedido(s) · {R$(totDia)}</p>
+        </div>
+        {hojeH.length>0&&(
+          <button onClick={onZerar} style={{padding:"8px 14px",background:"transparent",
+            border:"1px solid #7a4040",color:"#c07060",borderRadius:10,cursor:"pointer",fontSize:13,fontFamily:"inherit"}}>
+            Zerar
+          </button>
+        )}
+      </div>
+      <div style={{display:"flex",gap:8,marginBottom:14,overflowX:"auto",paddingBottom:4}}>
+        {[["todos","Todos"],["mesa","🪑"],["balcao","🍺"],["delivery","📦"]].map(([v,l])=>(
+          <button key={v} onClick={()=>setFiltro(v)}
+            style={{padding:"7px 14px",borderRadius:20,border:"1px solid",whiteSpace:"nowrap",
+              borderColor:filtro===v?"#e8c97e":"#3a342a",
+              background:filtro===v?"#e8c97e22":"transparent",
+              color:filtro===v?"#e8c97e":"#a09070",cursor:"pointer",fontSize:13,fontFamily:"inherit"}}>
+            {l}
+          </button>
+        ))}
+        <span style={{color:"#e8c97e",alignSelf:"center",fontSize:13,marginLeft:4,flexShrink:0}}>{R$(totF)}</span>
+      </div>
+      {filt.length===0
+        ?<p style={{textAlign:"center",padding:"30px 0",color:"#5a5040"}}>Nenhum registro ainda.</p>
+        :[...filt].reverse().map((h,i)=>{
+          const info=TIPO_INFO[h.tipo||"mesa"];
+          return(
+            <div key={i} style={{background:"#161410",border:`1px solid ${info.cor}33`,borderRadius:14,padding:14,marginBottom:10}}>
+              <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",marginBottom:8}}>
+                <div>
+                  <span style={{fontSize:15,fontWeight:"bold",color:info.cor}}>
+                    {info.icon} {h.tipo==="mesa"?`Mesa ${h.mesa}`:info.label}
+                    {h.nomeCliente?` · ${h.nomeCliente}`:""}
+                  </span>
+                  <div style={{fontSize:12,color:"#7a7060",marginTop:2}}>{h.abertura} → {h.fechamento} · {h.fechadoPor}</div>
+                </div>
+                <span style={{fontSize:17,color:"#e8c97e",fontWeight:"bold",flexShrink:0,marginLeft:10}}>{R$(h.total)}</span>
+              </div>
+              <div style={{display:"flex",flexWrap:"wrap",gap:6}}>
+                {h.pedidos.map((p,j)=>(
+                  <span key={j} style={{background:"#1e1c14",border:"1px solid #3a342a",
+                    borderRadius:20,padding:"3px 10px",fontSize:12,color:"#a09070"}}>
+                    {p.qtd}× {p.nome}
+                  </span>
+                ))}
+              </div>
+            </div>
+          );
+        })
+      }
+    </div>
+  );
+}
+
+/* ══════════════════════════════════════════════
+   EQUIPE
+══════════════════════════════════════════════ */
+function Equipe({users,saveUsers,show}){
+  const [novo,setNovo]=useState({id:"",nome:"",senha:""});
+  const add=async()=>{
+    if(!novo.id||!novo.nome||!novo.senha)return;
+    if(users.find(u=>u.id===novo.id)){show("ID já existe!","warn");return;}
+    const n=[...users,{...novo,role:"funcionario"}];
+    await saveUsers(()=>n,n);
+    setNovo({id:"",nome:"",senha:""});show(`${novo.nome} adicionado!`);
+  };
+  const rem=async id=>{
+    const u=users.find(x=>x.id===id);if(!u||u.role==="master")return;
+    const n=users.filter(x=>x.id!==id);
+    await saveUsers(()=>n,n);
+  };
+  return(
+    <div>
+      <p style={S.secLbl}>Cadastrados</p>
+      {users.map(u=>(
+        <div key={u.id} style={{display:"flex",justifyContent:"space-between",alignItems:"center",
+          padding:"14px 16px",background:"#161410",border:"1px solid #2e2a22",borderRadius:12,marginBottom:8}}>
+          <div>
+            <span style={{fontSize:16,color:"#f0ebe1"}}>{u.nome}</span>
+            {u.role==="master"&&<span style={{marginLeft:8,color:"#e8c97e"}}>👑</span>}
+            <div style={{fontSize:12,color:"#7a7060"}}>@{u.id}</div>
+          </div>
+          {u.role!=="master"&&(
+            <button onClick={()=>rem(u.id)}
+              style={{padding:"7px 14px",background:"transparent",border:"1px solid #7a4040",
+                color:"#c07060",borderRadius:10,cursor:"pointer",fontSize:13,fontFamily:"inherit"}}>
+              Remover
+            </button>
+          )}
+        </div>
+      ))}
+      <p style={{...S.secLbl,marginTop:20}}>Adicionar funcionário</p>
+      {[["ID (sem espaços)","id","text"],["Nome","nome","text"],["Senha","senha","password"]].map(([lbl,fld,tp])=>(
+        <div key={fld} style={{marginBottom:10}}>
+          <label style={{fontSize:12,color:"#7a7060",display:"block",marginBottom:4}}>{lbl}</label>
+          <input type={tp} value={novo[fld]}
+            onChange={e=>setNovo(p=>({...p,[fld]:fld==="id"?e.target.value.replace(/\s/g,""):e.target.value}))}
+            style={S.input}/>
+        </div>
+      ))}
+      <button onClick={add} style={{...S.bigBtn,background:"#e8c97e",color:"#0d0c0a",border:"none",marginTop:4}}>
+        + Adicionar
+      </button>
+    </div>
+  );
+}
+
+/* ══════════════════════════════════════════════
+   EDITAR CARDÁPIO
+══════════════════════════════════════════════ */
+function EditarCardapio({cardapio,saveCardapio,show}){
+  const cats=[...new Set(cardapio.map(c=>c.cat))];
+  const [cat,   setCat]   =useState(cats[0]||"");
+  const [edit,  setEdit]  =useState(null);
+  const [eData, setEData] =useState({});
+  const [novo,  setNovo]  =useState(null);
+  const [novaCat,setNovaCat]=useState("");
+  const [saving,setSaving]=useState(false);
+
+  const iniEdit=item=>{setEdit(item.id);setEData({...item,tam:item.tam?item.tam.map(t=>({...t})):null});setNovo(null);};
+
+  const salvarEdit=async()=>{
+    setSaving(true);
+    const n=cardapio.map(c=>c.id===edit?{...eData,
+      tam:eData.tam?eData.tam.map(t=>({l:t.l,p:Number(t.p)})):null,
+      preco:eData.preco?Number(eData.preco):undefined}:c);
+    await saveCardapio(()=>n,n);
+    setEdit(null);setSaving(false);show("Item atualizado!");
+  };
+
+  const remItem=async id=>{
+    const n=cardapio.filter(c=>c.id!==id);
+    await saveCardapio(()=>n,n);
+    if(edit===id)setEdit(null);show("Item removido.","warn");
+  };
+
+  const salvarNovo=async()=>{
+    if(!novo.nome.trim()){show("Digite um nome.","warn");return;}
+    const temTam=novo.tam&&novo.tam.length>0;
+    if(!temTam&&(!novo.preco||isNaN(Number(novo.preco)))){show("Preço inválido.","warn");return;}
+    setSaving(true);
+    const maxId=cardapio.reduce((m,c)=>Math.max(m,c.id),0);
+    const item=temTam
+      ?{id:maxId+1,nome:novo.nome.trim(),cat:novo.cat,tam:novo.tam.map(t=>({l:t.l,p:Number(t.p)}))}
+      :{id:maxId+1,nome:novo.nome.trim(),cat:novo.cat,preco:Number(novo.preco)};
+    const n=[...cardapio,item];
+    await saveCardapio(()=>n,n);
+    setNovo(null);setSaving(false);show(`${item.nome} adicionado!`);
+  };
+
+  return(
+    <div>
+      <p style={S.dim}>Alterações aplicam em tempo real para todos</p>
+      {/* filtro categoria */}
+      <div style={{display:"flex",gap:8,marginBottom:16,overflowX:"auto",paddingBottom:4}}>
+        {cats.map(c=>(
+          <button key={c} onClick={()=>{setCat(c);setEdit(null);setNovo(null);}}
+            style={{padding:"7px 13px",borderRadius:20,border:"1px solid",whiteSpace:"nowrap",
+              cursor:"pointer",fontFamily:"inherit",fontSize:13,
+              borderColor:cat===c?"#e8c97e":"#3a342a",
+              background:cat===c?"#e8c97e22":"transparent",
+              color:cat===c?"#e8c97e":"#a09070"}}>
+            {c}
+          </button>
+        ))}
+      </div>
+      {/* lista */}
+      {cardapio.filter(c=>c.cat===cat).map(item=>(
+        <div key={item.id} style={{background:"#161410",border:`1px solid ${edit===item.id?"#e8c97e":"#2e2a22"}`,
+          borderRadius:12,padding:14,marginBottom:10}}>
+          {edit===item.id?(
+            <div>
+              <label style={S.lbl}>Nome</label>
+              <input value={eData.nome} onChange={e=>setEData(d=>({...d,nome:e.target.value}))} style={{...S.input,marginBottom:10}}/>
+              <label style={S.lbl}>Categoria</label>
+              <input value={eData.cat} onChange={e=>setEData(d=>({...d,cat:e.target.value}))} style={{...S.input,marginBottom:10}}/>
+              {eData.tam?(
+                <div style={{marginBottom:10}}>
+                  <label style={S.lbl}>Preços por tamanho</label>
+                  {eData.tam.map((t,i)=>(
+                    <div key={t.l} style={{display:"flex",gap:8,alignItems:"center",marginBottom:6}}>
+                      <span style={{color:"#e8c97e",width:20,fontWeight:"bold"}}>{t.l}</span>
+                      <span style={{color:"#7a7060",fontSize:12}}>R$</span>
+                      <input type="number" value={t.p}
+                        onChange={e=>setEData(d=>({...d,tam:d.tam.map((x,j)=>j===i?{...x,p:e.target.value}:x)}))}
+                        style={{...S.input,width:80}}/>
+                    </div>
+                  ))}
+                </div>
+              ):(
+                <div style={{marginBottom:10}}>
+                  <label style={S.lbl}>Preço (R$)</label>
+                  <input type="number" value={eData.preco} onChange={e=>setEData(d=>({...d,preco:e.target.value}))} style={S.input}/>
+                </div>
+              )}
+              <div style={{display:"flex",gap:8,marginTop:12}}>
+                <button onClick={salvarEdit} disabled={saving} style={{...S.bigBtn,background:"#e8c97e",color:"#0d0c0a",border:"none",flex:2}}>
+                  {saving?"Salvando…":"✓ Salvar"}
+                </button>
+                <button onClick={()=>setEdit(null)} style={{...S.bigBtn,...S.gray,flex:1}}>Cancelar</button>
+              </div>
+            </div>
+          ):(
+            <div style={{display:"flex",justifyContent:"space-between",alignItems:"center"}}>
+              <div style={{flex:1}}>
+                <div style={{fontSize:15,color:"#f0ebe1",fontWeight:"bold"}}>{item.nome}</div>
+                <div style={{fontSize:12,color:"#e8c97e",marginTop:3}}>
+                  {item.tam?item.tam.map(t=>`${t.l} R$${t.p}`).join(" · "):`R$ ${item.preco}`}
+                </div>
+              </div>
+              <div style={{display:"flex",gap:8}}>
+                <button onClick={()=>iniEdit(item)}
+                  style={{padding:"7px 14px",background:"#e8c97e22",border:"1px solid #e8c97e55",
+                    color:"#e8c97e",borderRadius:10,cursor:"pointer",fontSize:13,fontFamily:"inherit"}}>
+                  Editar
+                </button>
+                <button onClick={()=>remItem(item.id)}
+                  style={{padding:"7px 14px",background:"transparent",border:"1px solid #7a4040",
+                    color:"#c07060",borderRadius:10,cursor:"pointer",fontSize:13,fontFamily:"inherit"}}>
+                  ✕
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+      ))}
+      {/* novo item */}
+      {!novo?(
+        <button onClick={()=>setNovo({nome:"",cat,tam:null,preco:""})}
+          style={{...S.bigBtn,...S.goldOutline,marginTop:8}}>
+          + Novo item em "{cat}"
+        </button>
+      ):(
+        <div style={{background:"#161410",border:"1px solid #86efac55",borderRadius:12,padding:14,marginTop:8}}>
+          <p style={{margin:"0 0 12px",fontSize:14,color:"#86efac",fontWeight:"bold"}}>Novo item</p>
+          <label style={S.lbl}>Nome</label>
+          <input value={novo.nome} onChange={e=>setNovo(d=>({...d,nome:e.target.value}))}
+            placeholder="Ex: Caldinho de feijão" style={{...S.input,marginBottom:10}}/>
+          <label style={S.lbl}>Categoria</label>
+          <input value={novo.cat} onChange={e=>setNovo(d=>({...d,cat:e.target.value}))} style={{...S.input,marginBottom:10}}/>
+          <label style={S.lbl}>Tipo de preço</label>
+          <div style={{display:"flex",gap:8,marginBottom:12}}>
+            <button onClick={()=>setNovo(d=>({...d,tam:null,preco:""}))}
+              style={{flex:1,padding:"10px",borderRadius:10,border:"1px solid",cursor:"pointer",fontFamily:"inherit",
+                borderColor:!novo.tam?"#e8c97e":"#3a342a",background:!novo.tam?"#e8c97e22":"transparent",
+                color:!novo.tam?"#e8c97e":"#a09070"}}>
+              Preço fixo
+            </button>
+            <button onClick={()=>setNovo(d=>({...d,tam:[{l:"G",p:""},{l:"M",p:""},{l:"P",p:""}],preco:""}))}
+              style={{flex:1,padding:"10px",borderRadius:10,border:"1px solid",cursor:"pointer",fontFamily:"inherit",
+                borderColor:novo.tam?"#e8c97e":"#3a342a",background:novo.tam?"#e8c97e22":"transparent",
+                color:novo.tam?"#e8c97e":"#a09070"}}>
+              G / M / P
+            </button>
+          </div>
+          {novo.tam?novo.tam.map((t,i)=>(
+            <div key={t.l} style={{display:"flex",gap:8,alignItems:"center",marginBottom:8}}>
+              <span style={{color:"#e8c97e",width:20,fontWeight:"bold"}}>{t.l}</span>
+              <span style={{color:"#7a7060",fontSize:12}}>R$</span>
+              <input type="number" placeholder="0" value={t.p}
+                onChange={e=>setNovo(d=>({...d,tam:d.tam.map((x,j)=>j===i?{...x,p:e.target.value}:x)}))}
+                style={{...S.input,width:100}}/>
+            </div>
+          )):(
+            <div style={{marginBottom:10}}>
+              <label style={S.lbl}>Preço (R$)</label>
+              <input type="number" placeholder="0" value={novo.preco}
+                onChange={e=>setNovo(d=>({...d,preco:e.target.value}))} style={S.input}/>
+            </div>
+          )}
+          <div style={{display:"flex",gap:8,marginTop:14}}>
+            <button onClick={salvarNovo} disabled={saving}
+              style={{...S.bigBtn,background:"#86efac",color:"#0d0c0a",border:"none",flex:2}}>
+              {saving?"Salvando…":"+ Adicionar"}
+            </button>
+            <button onClick={()=>setNovo(null)} style={{...S.bigBtn,...S.gray,flex:1}}>Cancelar</button>
+          </div>
+        </div>
+      )}
+      {/* nova categoria */}
+      <div style={{marginTop:24,padding:14,background:"#161410",border:"1px solid #2e2a22",borderRadius:12}}>
+        <p style={{margin:"0 0 10px",fontSize:13,color:"#7a7060"}}>Criar nova categoria</p>
+        <div style={{display:"flex",gap:8}}>
+          <input value={novaCat} onChange={e=>setNovaCat(e.target.value)} placeholder="Ex: Sopas"
+            style={{...S.input,flex:1}}/>
+          <button onClick={()=>{if(novaCat.trim()){setCat(novaCat.trim());setNovaCat("");setNovo({nome:"",cat:novaCat.trim(),tam:null,preco:""});}}}
+            style={{padding:"0 16px",background:"#e8c97e",border:"none",color:"#0d0c0a",
+              borderRadius:12,cursor:"pointer",fontWeight:"bold",fontSize:18,fontFamily:"inherit"}}>+</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ══════════════════════════════════════════════
+   ESTILOS COMPARTILHADOS
+══════════════════════════════════════════════ */
+const S={
+  hdr:{display:"flex",alignItems:"center",padding:"0 16px",height:56,background:"#161410",
+    borderBottom:"1px solid #2e2a22",position:"sticky",top:0,zIndex:50,gap:12},
+  hdrTitle:{flex:1,fontSize:17,color:"#f0ebe1",fontWeight:"bold"},
+  backBtn:{background:"#2e2a22",border:"none",color:"#f0ebe1",borderRadius:"50%",
+    width:36,height:36,cursor:"pointer",fontSize:18,display:"flex",alignItems:"center",justifyContent:"center",flexShrink:0},
+  btnSair:{background:"transparent",border:"1px solid #3a342a",color:"#7a7060",
+    padding:"6px 12px",borderRadius:8,cursor:"pointer",fontSize:13,fontFamily:"inherit"},
+  body:{padding:"16px 16px 20px"},
+  dim:{margin:"0 0 14px",fontSize:13,color:"#7a7060"},
+  secLbl:{margin:"0 0 8px",fontSize:12,color:"#7a7060",textTransform:"uppercase",letterSpacing:1},
+  lbl:{fontSize:12,color:"#7a7060",display:"block",marginBottom:4},
+  mesaGrid:{display:"grid",gridTemplateColumns:"repeat(3,1fr)",gap:10,marginBottom:14},
+  mesaCard:{display:"flex",flexDirection:"column",alignItems:"center",padding:"14px 8px",
+    borderRadius:14,border:"1px solid",cursor:"pointer",gap:4,fontFamily:"inherit",minHeight:82},
+  pedRow:{display:"flex",alignItems:"center",padding:"12px 14px",
+    background:"#161410",border:"1px solid #2e2a22",borderRadius:12,gap:10},
+  pedNome:{fontSize:15,color:"#f0ebe1"},
+  pedObs:{fontSize:12,color:"#a09070",fontStyle:"italic"},
+  pedMeta:{fontSize:11,color:"#5a5040",marginTop:2},
+  pedPreco:{fontSize:15,color:"#e8c97e",fontWeight:"bold",flexShrink:0},
+  rmBtn:{background:"#2e2a22",border:"none",color:"#c07060",cursor:"pointer",
+    width:30,height:30,borderRadius:"50%",fontSize:13,flexShrink:0,
+    display:"flex",alignItems:"center",justifyContent:"center"},
+  bigBtn:{width:"100%",padding:"15px",borderRadius:14,cursor:"pointer",
+    fontWeight:"bold",fontSize:16,fontFamily:"inherit",textAlign:"center"},
+  goldOutline:{background:"#e8c97e22",border:"1px solid #e8c97e55",color:"#e8c97e"},
+  gray:{background:"transparent",border:"1px solid #3a342a",color:"#a09070"},
+  confirmBox:{background:"#1e1610",border:"1px solid #c05040",borderRadius:14,padding:16},
+  input:{width:"100%",padding:"13px 16px",background:"#1a1814",border:"1px solid #3a342a",
+    borderRadius:12,color:"#f0ebe1",fontSize:15,fontFamily:"inherit"},
+  statCard:{background:"#161410",border:"1px solid #2e2a22",borderRadius:14,
+    padding:"14px 16px",display:"flex",flexDirection:"column",gap:4},
+  statVal:{fontSize:20,fontWeight:"bold",color:"#e8c97e"},
+  statLbl:{fontSize:12,color:"#7a7060"},
+};
+
+ReactDOM.createRoot(document.getElementById("root")).render(<App/>);
+</script>
+</body>
+</html>

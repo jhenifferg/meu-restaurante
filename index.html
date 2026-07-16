@@ -12,23 +12,46 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.2/babel.min.js"></script>
   <script type="module">
-    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
-    import { getFirestore, doc, setDoc, getDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
-    const cfg = {
-      apiKey:"AIzaSyDzg3aHPqripXj1mVvlTDcUaZJqk8kq63w",
-      authDomain:"meu-restaurante-30c43.firebaseapp.com",
-      projectId:"meu-restaurante-30c43",
-      storageBucket:"meu-restaurante-30c43.firebasestorage.app",
-      messagingSenderId:"674666681365",
-      appId:"1:674666681365:web:c171c4296ed8bc6b04aa1c"
-    };
-    const db = getFirestore(initializeApp(cfg));
-    window.__fb = {
-      get:    async (k,fb)  => { try{ const s=await getDoc(doc(db,"restaurante",k)); return s.exists()?s.data().v:fb; }catch{return fb;} },
-      set:    async (k,v)   => { try{ await setDoc(doc(db,"restaurante",k),{v}); }catch(e){console.error(e);} },
-      listen: (k,cb)        => onSnapshot(doc(db,"restaurante",k), s=>{ if(s.exists()) cb(s.data().v); })
-    };
-    window.dispatchEvent(new Event("fb-ready"));
+    /* fallback local (sem persistência) usado se o Firebase falhar por
+       qualquer motivo — evita que o app fique travado ou em tela preta */
+    function useFallback(motivo){
+      console.error("[Firebase] usando modo local (sem sync):", motivo);
+      window.__fb = {
+        get:    async (k,fb) => fb,
+        set:    async ()     => {},
+        listen: ()            => (()=>{})
+      };
+      window.dispatchEvent(new Event("fb-ready"));
+    }
+
+    /* se o Firebase não responder em 8s (bloqueado por rede, adblock,
+       regras do Firestore, etc.), segue sem ele em vez de travar */
+    const watchdog = setTimeout(()=>{ if(!window.__fb) useFallback("timeout de 8s ao carregar/conectar"); }, 8000);
+
+    try {
+      const { initializeApp, getFirestore, doc, setDoc, getDoc, onSnapshot } = await import("./firebase-sdk.js");
+      const cfg = {
+        apiKey:"AIzaSyDzg3aHPqripXj1mVvlTDcUaZJqk8kq63w",
+        authDomain:"meu-restaurante-30c43.firebaseapp.com",
+        projectId:"meu-restaurante-30c43",
+        storageBucket:"meu-restaurante-30c43.firebasestorage.app",
+        messagingSenderId:"674666681365",
+        appId:"1:674666681365:web:c171c4296ed8bc6b04aa1c"
+      };
+      const db = getFirestore(initializeApp(cfg));
+      window.__fb = {
+        get:    async (k,fb)  => { try{ const s=await getDoc(doc(db,"restaurante",k)); return s.exists()?s.data().v:fb; }catch(e){ console.error("[Firebase] get falhou:",k,e); return fb; } },
+        set:    async (k,v)   => { try{ await setDoc(doc(db,"restaurante",k),{v}); }catch(e){console.error("[Firebase] set falhou:",k,e);} },
+        listen: (k,cb)        => onSnapshot(doc(db,"restaurante",k),
+                                    s=>{ if(s.exists()) cb(s.data().v); },
+                                    e=>console.error("[Firebase] listen falhou:",k,e))
+      };
+      clearTimeout(watchdog);
+      window.dispatchEvent(new Event("fb-ready"));
+    } catch(e){
+      clearTimeout(watchdog);
+      useFallback(e);
+    }
   </script>
   <style>
     *,*::before,*::after{box-sizing:border-box;}
@@ -1193,7 +1216,37 @@ const S={
   statLbl:{fontSize:12,color:"#7a7060"},
 };
 
-ReactDOM.createRoot(document.getElementById("root")).render(<App/>);
+/* ══════════════════════════════════════════════
+   ERROR BOUNDARY — mostra o erro em vez de tela preta
+══════════════════════════════════════════════ */
+class ErroBoundary extends React.Component{
+  constructor(p){super(p);this.state={erro:null};}
+  static getDerivedStateFromError(erro){return{erro};}
+  componentDidCatch(erro,info){console.error("Erro capturado pelo ErroBoundary:",erro,info);}
+  render(){
+    if(this.state.erro){
+      return(
+        <div style={{minHeight:"100vh",background:"#0d0c0a",color:"#f0ebe1",padding:24,
+          fontFamily:"'Georgia',serif",display:"flex",flexDirection:"column",gap:12}}>
+          <span style={{fontSize:40}}>⚠️</span>
+          <h2 style={{margin:0,color:"#c07060"}}>Ocorreu um erro no app</h2>
+          <pre style={{whiteSpace:"pre-wrap",background:"#161410",padding:14,borderRadius:10,
+            fontSize:13,color:"#e8c97e",border:"1px solid #2e2a22"}}>
+            {String(this.state.erro && (this.state.erro.stack||this.state.erro.message||this.state.erro))}
+          </pre>
+          <button onClick={()=>window.location.reload()}
+            style={{padding:"12px 20px",background:"#e8c97e",border:"none",color:"#0d0c0a",
+              borderRadius:10,fontWeight:"bold",cursor:"pointer",fontFamily:"inherit"}}>
+            Recarregar
+          </button>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
+
+ReactDOM.createRoot(document.getElementById("root")).render(<ErroBoundary><App/></ErroBoundary>);
 </script>
 </body>
 </html>

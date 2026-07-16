@@ -40,10 +40,10 @@
       };
       const db = getFirestore(initializeApp(cfg));
       window.__fb = {
-        get:    async (k,fb)  => { try{ const s=await getDoc(doc(db,"restaurante",k)); const v=s.exists()?s.data().v:undefined; return v===undefined?fb:v; }catch(e){ console.error("[Firebase] get falhou:",k,e); return fb; } },
+        get:    async (k,fb)  => { try{ const s=await getDoc(doc(db,"restaurante",k)); if(!s.exists())return fb; const d=s.data(); const v=d.v!==undefined?d.v:d.value; return v===undefined?fb:v; }catch(e){ console.error("[Firebase] get falhou:",k,e); return fb; } },
         set:    async (k,v)   => { try{ await setDoc(doc(db,"restaurante",k),{v}); }catch(e){console.error("[Firebase] set falhou:",k,e);} },
         listen: (k,cb)        => onSnapshot(doc(db,"restaurante",k),
-                                    s=>{ if(s.exists()) cb(s.data().v); },
+                                    s=>{ if(s.exists()){ const d=s.data(); const v=d.v!==undefined?d.v:d.value; if(v!==undefined) cb(v); } },
                                     e=>console.error("[Firebase] listen falhou:",k,e))
       };
       clearTimeout(watchdog);

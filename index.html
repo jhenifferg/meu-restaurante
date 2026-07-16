@@ -40,7 +40,7 @@
       };
       const db = getFirestore(initializeApp(cfg));
       window.__fb = {
-        get:    async (k,fb)  => { try{ const s=await getDoc(doc(db,"restaurante",k)); return s.exists()?s.data().v:fb; }catch(e){ console.error("[Firebase] get falhou:",k,e); return fb; } },
+        get:    async (k,fb)  => { try{ const s=await getDoc(doc(db,"restaurante",k)); const v=s.exists()?s.data().v:undefined; return v===undefined?fb:v; }catch(e){ console.error("[Firebase] get falhou:",k,e); return fb; } },
         set:    async (k,v)   => { try{ await setDoc(doc(db,"restaurante",k),{v}); }catch(e){console.error("[Firebase] set falhou:",k,e);} },
         listen: (k,cb)        => onSnapshot(doc(db,"restaurante",k),
                                     s=>{ if(s.exists()) cb(s.data().v); },
@@ -174,7 +174,7 @@ function BottomNav({tabs,active,onChange}){
 /* ══════════════════════════════════════════════
    CARDÁPIO SHEET  (bottom-sheet para adicionar)
 ══════════════════════════════════════════════ */
-function CardapioSheet({onAdd,onClose,cardapio}){
+function CardapioSheet({onAdd,onClose,cardapio=[]}){
   const cats=[...new Set(cardapio.map(c=>c.cat))];
   const [cat,setCat]=useState(cats[0]||"");
   const [sel,setSel]=useState(null);
@@ -282,7 +282,7 @@ function CardapioSheet({onAdd,onClose,cardapio}){
 /* ══════════════════════════════════════════════
    LOGIN
 ══════════════════════════════════════════════ */
-function Login({onLogin,users}){
+function Login({onLogin,users=[]}){
   const [uid,setUid]=useState("");
   const [pwd,setPwd]=useState("");
   const [err,setErr]=useState("");
@@ -372,7 +372,7 @@ function App(){
    isMaster=false → mostra header/nav normal
    isMaster=true  → sem header/nav (master envolve)
 ══════════════════════════════════════════════ */
-function PainelFunc({user,mesas,hist,cardapio,saveMesas,saveHist,setMesas,setHist,onLogout,isMaster=false}){
+function PainelFunc({user,mesas={},hist=[],cardapio=[],saveMesas,saveHist,setMesas,setHist,onLogout,isMaster=false}){
   const [tab,    setTab]    =useState("mesas");
   const [mesaSel,setMesaSel]=useState(null);
   const [sheet,  setSheet]  =useState(false);
@@ -661,7 +661,7 @@ function PedidoRapido({tipo,user,hist,cardapio,saveHist,setHist,onDone}){
 /* ══════════════════════════════════════════════
    PAINEL MASTER
 ══════════════════════════════════════════════ */
-function PainelMaster({user,mesas,hist,users,cardapio,saveMesas,saveHist,saveUsers,saveCardapio,setMesas,setHist,onLogout}){
+function PainelMaster({user,mesas={},hist=[],users=[],cardapio=[],saveMesas,saveHist,saveUsers,saveCardapio,setMesas,setHist,onLogout}){
   const [tab,    setTab]  =useState("visao");
   const [toastEl,show]    =useToast();
   const NUM=15;
@@ -939,7 +939,7 @@ function FechamentosDia({hojeH,totDia,onZerar}){
 /* ══════════════════════════════════════════════
    EQUIPE
 ══════════════════════════════════════════════ */
-function Equipe({users,saveUsers,show}){
+function Equipe({users=[],saveUsers,show}){
   const [novo,setNovo]=useState({id:"",nome:"",senha:""});
   const add=async()=>{
     if(!novo.id||!novo.nome||!novo.senha)return;
@@ -992,7 +992,7 @@ function Equipe({users,saveUsers,show}){
 /* ══════════════════════════════════════════════
    EDITAR CARDÁPIO
 ══════════════════════════════════════════════ */
-function EditarCardapio({cardapio,saveCardapio,show}){
+function EditarCardapio({cardapio=[],saveCardapio,show}){
   const cats=[...new Set(cardapio.map(c=>c.cat))];
   const [cat,   setCat]   =useState(cats[0]||"");
   const [edit,  setEdit]  =useState(null);
